@@ -22,11 +22,14 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Build APK
+      - name: Create Debug Keystore & Build APK
         working-directory: project_files
-        run: gradle assembleDebug
+        run: |
+          keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          cp debug.keystore app/debug.keystore
+          gradle assembleDebug
 
       - uses: actions/upload-artifact@v4
         with:
           name: all-india-property-apk
-          path: project_files/app/build/outputs/apk/debug/app-debug.apk
+          path: project_files/app/build/outputs/apk/debug/*.apk
