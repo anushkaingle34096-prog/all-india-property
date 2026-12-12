@@ -11,61 +11,22 @@ jobs:
         run: |
           mkdir -p project_files
           unzip -o all-india-property.zip -d project_files
-          ls -la project_files
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
 
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Build APK
-        run: |
-          PKG=$(find project_files -name "package.json" | head -n 1)
-          GRADLE=$(find project_files -name "gradlew" | head -n 1)
-          HTML=$(find project_files -name "index.html" | head -n 1)
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
 
-          if [ -n "$PKG" ]; then
-            DIR=$(dirname "$PKG")
-            cd "$DIR"
-            npm install
-            npm run build || true
-            WEBDIR="dist"
-            [ -d "build" ] && WEBDIR="build"
-            [ ! -d "$WEBDIR" ] && WEBDIR="."
-            npm install @capacitor/core @capacitor/cli @capacitor/android
-            npx cap init "AllIndiaProperty" "com.allindia.property" --web-dir="$WEBDIR"
-            npx cap add android
-            npx cap sync android
-            cd android
-            chmod +x gradlew
-            ./gradlew assembleDebug
-          elif [ -n "$GRADLE" ]; then
-            DIR=$(dirname "$GRADLE")
-            cd "$DIR"
-            chmod +x gradlew
-            ./gradlew assembleDebug
-          elif [ -n "$HTML" ]; then
-            DIR=$(dirname "$HTML")
-            cd "$DIR"
-            npm init -y
-            npm install @capacitor/core @capacitor/cli @capacitor/android
-            npx cap init "AllIndiaProperty" "com.allindia.property" --web-dir="."
-            npx cap add android
-            npx cap sync android
-            cd android
-            chmod +x gradlew
-            ./gradlew assembleDebug
-          else
-            echo "Project files:"
-            find project_files
-            exit 1
-          fi
+      - name: Build APK
+        working-directory: project_files
+        run: gradle assembleDebug
 
       - uses: actions/upload-artifact@v4
         with:
           name: all-india-property-apk
-          path: "**/app/build/outputs/apk/debug/app-debug.apk"
+          path: project_files/app/build/outputs/apk/debug/app-debug.apk
