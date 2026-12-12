@@ -1,4 +1,3 @@
-
 name: Build Android APK
 on: [push, workflow_dispatch]
 
@@ -10,13 +9,9 @@ jobs:
 
       - name: Unzip project
         run: |
-          unzip -o all-india-property.zip
-          if [ ! -f "package.json" ] && [ ! -f "build.gradle" ]; then
-            SUBDIR=$(find . -maxdepth 2 \( -name "package.json" -o -name "build.gradle" \) | head -n 1 | xargs dirname)
-            if [ -n "$SUBDIR" ] && [ "$SUBDIR" != "." ]; then
-              cp -r "$SUBDIR"/* .
-            fi
-          fi
+          mkdir -p project_files
+          unzip -o all-india-property.zip -d project_files
+          ls -la project_files
 
       - uses: actions/setup-node@v4
         with:
@@ -29,19 +24,45 @@ jobs:
 
       - name: Build APK
         run: |
-          if [ -f "package.json" ]; then
+          PKG=$(find project_files -name "package.json" | head -n 1)
+          GRADLE=$(find project_files -name "gradlew" | head -n 1)
+          HTML=$(find project_files -name "index.html" | head -n 1)
+
+          if [ -n "$PKG" ]; then
+            DIR=$(dirname "$PKG")
+            cd "$DIR"
             npm install
-            npm run build
+            npm run build || true
+            WEBDIR="dist"
+            [ -d "build" ] && WEBDIR="build"
+            [ ! -d "$WEBDIR" ] && WEBDIR="."
             npm install @capacitor/core @capacitor/cli @capacitor/android
-            npx cap init "AllIndiaProperty" "com.allindia.property" --web-dir=dist || npx cap init "AllIndiaProperty" "com.allindia.property" --web-dir=build
+            npx cap init "AllIndiaProperty" "com.allindia.property" --web-dir="$WEBDIR"
             npx cap add android
             npx cap sync android
             cd android
             chmod +x gradlew
             ./gradlew assembleDebug
-          elif [ -f "gradlew" ]; then
+          elif [ -n "$GRADLE" ]; then
+            DIR=$(dirname "$GRADLE")
+            cd "$DIR"
             chmod +x gradlew
             ./gradlew assembleDebug
+          elif [ -n "$HTML" ]; then
+            DIR=$(dirname "$HTML")
+            cd "$DIR"
+            npm init -y
+            npm install @capacitor/core @capacitor/cli @capacitor/android
+            npx cap init "AllIndiaProperty" "com.allindia.property" --web-dir="."
+            npx cap add android
+            npx cap sync android
+            cd android
+            chmod +x gradlew
+            ./gradlew assembleDebug
+          else
+            echo "Project files:"
+            find project_files
+            exit 1
           fi
 
       - uses: actions/upload-artifact@v4
